@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>三角函数动态演示</title>
+<style>
+*{box-sizing:border-box}body{margin:0;padding:28px;background:#f1f5f9;color:#17233b;font-family:Arial,'Microsoft YaHei',sans-serif}h1{text-align:center;font-size:28px;margin:0}#formula{text-align:center;font-size:36px;margin:22px;color:#1859bd;font-family:Georgia,serif}.layout{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:20px}.panel{background:white;border:1px solid #dce3ed;border-radius:16px;padding:20px}canvas{display:block;width:100%;height:460px}h2{font-size:19px;margin-top:0}.control{margin:20px 0}.line{display:flex;justify-content:space-between;align-items:center}input[type=number]{width:100px;padding:8px;border:1px solid #bdc9d9;border-radius:6px;font-size:16px}input[type=range]{width:100%;accent-color:#2563eb;margin:14px 0}small{color:#64748b}button{border:1px solid #cbd5e1;background:#fff;color:#17233b;border-radius:7px;padding:9px 14px;cursor:pointer;font-size:14px}button:hover{background:#eaf1ff}.buttons,.checks{display:flex;gap:12px;flex-wrap:wrap;margin-top:15px}.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:20px}.stat{background:white;border:1px solid #dce3ed;border-radius:12px;padding:16px}.stat strong{display:block;font-size:23px;margin-top:9px;color:#1859bd}#error{color:#b45309;min-height:20px;font-size:13px}.legend{font-size:14px;color:#64748b}.legend b{color:#2563eb}@media(max-width:800px){body{padding:12px}.layout{grid-template-columns:1fr}.stats{grid-template-columns:repeat(2,1fr)}canvas{height:340px}}
+.phase-input{display:inline-flex;align-items:center;gap:8px}.phase-input b{font-size:22px}.phase-input input{width:90px;padding:8px;border:1px solid #bdc9d9;border-radius:6px;font-size:16px} </style>
+</head>
+<body>
+<h1>三角函数 · 图像与性质</h1>
+<div id="formula"></div>
+<div class="layout">
+<section class="panel">
+<div class="legend"><b>蓝色：当前函数</b>　灰色虚线：y = sin x　橙色：五点作图</div>
+<canvas id="graph"></canvas>
+<div class="checks">
+<label><input type="checkbox" id="base" checked> 原函数对照</label>
+<label><input type="checkbox" id="five" checked> 五点作图</label>
+<label><input type="checkbox" id="amp" checked> 振幅辅助线</label>
+<label><input type="checkbox" id="period" checked> 周期标记</label>
+</div>
+<div class="buttons"><button id="zin">放大</button><button id="zout">缩小</button><button id="view">恢复视野</button></div>
+</section>
+<section class="panel">
+<h2>参数调节</h2>
+<div class="control"><div class="line"><b>A 振幅系数</b><input id="an" type="number" min="0.1" max="10" step="any" value="1"></div><input id="ar" type="range" min="0.1" max="10" step="0.1" value="1"><small>0.1 ～ 10 · 纵向伸缩</small></div>
+<div class="control"><div class="line"><b>ω 角频率</b><input id="wn" type="number" min="0.1" max="10" step="any" value="1"></div><input id="wr" type="range" min="0.1" max="10" step="0.1" value="1"><small>0.1 ～ 10 · 横向伸缩</small></div>
+<div class="control"><div class="line"><b>φ 初相 =</b><span class="phase-input"><input id="pn" type="text" autocomplete="off" spellcheck="false" value="0" aria-label="初相的π倍数"><b>π</b></span></div><input id="pr" type="range" min="-48" max="48" step="1" value="0"><small>−4π ～ 4π · 支持分数，如 1/3、-2/5，也支持小数</small><div class="buttons"><button data-p="-0.5">−π/2</button><button data-p="0">0</button><button data-p="0.5">π/2</button><button data-p="1">π</button></div></div>
+<div id="error"></div><button id="reset">重置全部参数</button>
+</section></div>
+<div class="stats"><div class="stat"><small>振幅</small><strong id="av"></strong></div><div class="stat"><small>最小正周期</small><strong id="tv"></strong></div><div class="stat"><small>值域</small><strong id="rv"></strong></div><div class="stat"><small>相位平移量</small><strong id="pv"></strong></div></div>
+<section class="panel" style="margin-top:20px"><h2>典型图像变换</h2><div class="buttons"><button data-case="2,1,0">纵向拉伸</button><button data-case="0.5,1,0">纵向压缩</button><button data-case="1,2,0">横向压缩</button><button data-case="1,0.5,0">横向拉伸</button><button data-case="1,1,0.5">向左平移</button><button data-case="1,1,-0.5">向右平移</button><button data-case="2,2,0.3333333333333333">综合变换</button></div><p id="desc"></p></section>
+<script>
+const $=id=>document.getElementById(id), c=$('graph'), ctx=c.getContext('2d'), pi=Math.PI;
+let A=1,w=1,p=0,zoom=1;
+const num=x=>String(+x.toFixed(5));
+function pit(v){if(Math.abs(v)<1e-9)return '0';let s=v<0?'−':'';v=Math.abs(v);for(let d=1;d<=120;d++){let n=Math.round(v*d);if(Math.abs(n/d-v)<1e-9)return s+(n===1?'':n)+'π'+(d===1?'':'/'+d)}return s+num(v)+'π'}
+function fraction(v){for(let d=1;d<=120;d++){let n=Math.round(v*d);if(Math.abs(n/d-v)<1e-10)return d===1?String(n):n+"/"+d}return String(+v.toFixed(12))}
+function parsePhase(s){s=s.trim().replace(/−/g,"-").replace(/／/g,"/");const m=s.match(/^([+-]?(?:\d+(?:\.\d*)?|\.\d+))(?:\s*\/\s*([+-]?\d+))?$/);return m?Number(m[1])/(m[2]===undefined?1:Number(m[2])):NaN}
+function sync(){$('an').value=A;$('ar').value=A;$('wn').value=w;$('wr').value=w;$('pn').value=fraction(p);$('pr').value=p*12;$('error').textContent='';update()}
+function update(){ $('formula').textContent='y = '+(A===1?'':num(A))+'sin('+ (w===1?'':num(w))+'x'+(p===0?'':p>0?' + '+pit(p):' − '+pit(-p))+')';$('av').textContent=num(A);$('tv').textContent=pit(2/w);$('rv').textContent='[−'+num(A)+', '+num(A)+']';$('pv').textContent=pit(-p/w);$('desc').textContent=p===0?'当前函数没有相位平移。':'相对于 y = '+num(A)+'sin('+num(w)+'x)，向'+(p>0?'左':'右')+'平移 '+pit(Math.abs(p/w))+' 个单位。';draw()}
+function draw(){let W=c.clientWidth,H=c.clientHeight;if(!W||!H)return;let dpr=devicePixelRatio||1;c.width=W*dpr;c.height=H*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);let L=32,R=W-20,U=30,B=H-30,xmax=2.25*pi*zoom,ymax=Math.max(1.6,A*1.4),X=x=>L+(x+xmax)/(2*xmax)*(R-L),Y=y=>U+(ymax-y)/(2*ymax)*(B-U);
+function line(x1,y1,x2,y2,color,width=1,dash=[]){ctx.beginPath();ctx.strokeStyle=color;ctx.lineWidth=width;ctx.setLineDash(dash);ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();ctx.setLineDash([])}
+ctx.font='12px Arial';ctx.fillStyle='#64748b';ctx.textAlign='center';let step=pi/2;while(2*xmax/step>Math.max(4,(R-L)/55))step*=2;while(2*xmax/step<4)step/=2;
+for(let k=Math.ceil(-xmax/step);k<=Math.floor(xmax/step);k++){let x=k*step;line(X(x),U,X(x),B,'#e2e8f0');if(k)ctx.fillText(pit(x/pi),X(x),Y(0)+17)}
+let ys=ymax>7?2:ymax>3?1:.5;for(let y=Math.ceil(-ymax/ys)*ys;y<=ymax;y+=ys){line(L,Y(y),R,Y(y),'#e2e8f0');if(y){ctx.textAlign='right';ctx.fillText(num(y),X(0)-6,Y(y)-4)}}line(L,Y(0),R,Y(0),'#475569',1.4);line(X(0),B,X(0),U,'#475569',1.4);ctx.textAlign='left';ctx.fillText('x',R,Y(0)-7);ctx.fillText('y',X(0)+7,U);ctx.fillText('O',X(0)-15,Y(0)+16);
+if($('amp').checked)for(let y of [A,-A])line(L,Y(y),R,Y(y),'#93b4ed',1,[5,5]);
+function curve(fn,color,width,dash=[]){ctx.save();ctx.beginPath();ctx.rect(L,U,R-L,B-U);ctx.clip();ctx.beginPath();ctx.strokeStyle=color;ctx.lineWidth=width;ctx.setLineDash(dash);let n=Math.max(1000,W*2,Math.ceil(2*xmax*w*30));for(let i=0;i<=n;i++){let x=-xmax+2*xmax*i/n,y=fn(x);if(i===0)ctx.moveTo(X(x),Y(y));else ctx.lineTo(X(x),Y(y))}ctx.stroke();ctx.restore()}
+if($('base').checked)curve(x=>Math.sin(x),'#94a3b8',1.8,[6,5]);curve(x=>A*Math.sin(w*x+p*pi),'#2563eb',3);
+let x0=-p*pi/w,T=2*pi/w;
+if($('five').checked)for(let k=0;k<5;k++){let x=x0+k*T/4,y=[0,A,0,-A,0][k];if(x< -xmax||x>xmax)continue;ctx.beginPath();ctx.fillStyle='#e58a17';ctx.arc(X(x),Y(y),5,0,2*pi);ctx.fill();ctx.textAlign='center';ctx.fillText(pit(x/pi),X(x),Y(y)+(y<0?18:-12))}
+if($('period').checked&&x0>=-xmax&&x0+T<=xmax){let yy=U+7;line(X(x0),yy,X(x0+T),yy,'#15966b',2);for(let x of [x0,x0+T])line(X(x),yy-5,X(x),yy+5,'#15966b',2);ctx.fillStyle='#15966b';ctx.textAlign='center';ctx.fillText('T = '+pit(2/w),X(x0+T/2),yy-10)}
+}
+for(let [id,key] of [['ar','A'],['wr','w'],['pr','p']])$(id).oninput=e=>{let v=+e.target.value;if(key==='A')A=v;if(key==='w')w=v;if(key==='p')p=v/12;sync()};
+for(let [id,key] of [['an','A'],['wn','w'],['pn','p']])$(id).oninput=e=>{let v=key==='p'?parsePhase(e.target.value):e.target.valueAsNumber,min=key==='p'?-4:.1,max=key==='p'?4:10;if(!Number.isFinite(v)||v<min||v>max){$('error').textContent=key==='p'?'请输入 -4 至 4 的整数、小数或分数（分母非零）':'请输入 '+min+' 至 '+max+' 范围内的数值';return}$('error').textContent='';if(key==='A'){A=v;$('ar').value=v}if(key==='w'){w=v;$('wr').value=v}if(key==='p'){p=v;$('pr').value=v*12}update()};
+$('pn').addEventListener('keydown',e=>{if(e.key==='Enter')e.target.blur()});
+document.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{p=+b.dataset.p;sync()});document.querySelectorAll('[data-case]').forEach(b=>b.onclick=()=>{[A,w,p]=b.dataset.case.split(',').map(Number);sync()});
+$('reset').onclick=()=>{A=w=zoom=1;p=0;sync()};$('zin').onclick=()=>{zoom=Math.max(.1,zoom/1.4);draw()};$('zout').onclick=()=>{zoom=Math.min(8,zoom*1.4);draw()};$('view').onclick=()=>{zoom=1;draw()};['base','five','amp','period'].forEach(id=>$(id).onchange=draw);new ResizeObserver(draw).observe(c);sync();
+</script>
+</body>
+</html>
